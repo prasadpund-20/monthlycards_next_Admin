@@ -2,6 +2,7 @@
 
 import React from "react";
 import { ChevronDown, Globe, Search } from "lucide-react";
+import { SortOrderSelect, SortOrderValue } from "../SortOrderSelect";
 
 export interface GeoOption {
   id: number;
@@ -16,12 +17,14 @@ interface VendorFiltersBarProps {
   stateId: string;
   cityId: string;
   status: "all" | "active" | "suspend";
+  sortOrder: SortOrderValue;
   search: string;
   pageSize: number;
   onCountryChange: (value: string) => void;
   onStateChange: (value: string) => void;
   onCityChange: (value: string) => void;
   onStatusChange: (value: "all" | "active" | "suspend") => void;
+  onSortOrderChange: (value: SortOrderValue) => void;
   onSearchChange: (value: string) => void;
   onPageSizeChange: (value: number) => void;
 }
@@ -34,12 +37,14 @@ export function VendorFiltersBar({
   stateId,
   cityId,
   status,
+  sortOrder,
   search,
   pageSize,
   onCountryChange,
   onStateChange,
   onCityChange,
   onStatusChange,
+  onSortOrderChange,
   onSearchChange,
   onPageSizeChange,
 }: VendorFiltersBarProps) {
@@ -114,6 +119,8 @@ export function VendorFiltersBar({
         </select>
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
       </div>
+
+      <SortOrderSelect value={sortOrder} onChange={onSortOrderChange} />
 
       <div className="relative flex-1 min-w-[200px]">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

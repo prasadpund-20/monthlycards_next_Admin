@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Download,
@@ -11,148 +12,155 @@ import {
   Scale,
   Search,
 } from "lucide-react";
-import { API_ENDPOINTS, buildApiUrl } from "@/lib/api/endpoints";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { apiFetch, clearAdminSession } from "@/lib/api/client";
 import {
   ViaVendorCardRow,
   ViaVendorTable,
 } from "../../components/orders/ViaVendorTable";
+import {
+  SortOrderSelect,
+  SortOrderValue,
+} from "../../components/SortOrderSelect";
 
-const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const TODAY_ISO = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
 
-const FALLBACK_CARDS: ViaVendorCardRow[] = [
-  {
-    cardId: 1979637,
-    date: TODAY_ISO,
-    time: "11:42:00",
-    vendorId: 5109,
-    vendorName: "Jai Ganesh Aqua",
-    vendorContact: "+919922400041",
-    customerId: 9021,
-    customerName: "Dhanraj Complex",
-    customerContact: "+918766522655",
-    location: "India - Maharashtra - Pune",
-    productName: "20L Jar",
-    purchaseCan: 2,
-    emptyCan: 2,
-    balanceCan: 2,
-    rate: 30,
-  },
-  {
-    cardId: 1979636,
-    date: TODAY_ISO,
-    time: "11:20:00",
-    vendorId: 5109,
-    vendorName: "Jai Ganesh Aqua",
-    vendorContact: "+919922400041",
-    customerId: 9018,
-    customerName: "Sadashiv Advertising",
-    customerContact: "+919822438273",
-    location: "India - Maharashtra - Pune",
-    productName: "20L Jar",
-    purchaseCan: 4,
-    emptyCan: 4,
-    balanceCan: 6,
-    rate: 30,
-  },
-  {
-    cardId: 1979634,
-    date: TODAY_ISO,
-    time: "10:55:00",
-    vendorId: 5040,
-    vendorName: "A1 Water Traders",
-    vendorContact: "+918087581820",
-    customerId: 8821,
-    customerName: "Kotak Bank Alibag",
-    customerContact: "+919404421627",
-    location: "India - Maharashtra - Alibag",
-    productName: "20L Dispenser",
-    purchaseCan: 1,
-    emptyCan: 1,
-    balanceCan: 2,
-    rate: 40,
-  },
-  {
-    cardId: 1979632,
-    date: TODAY_ISO,
-    time: "10:15:00",
-    vendorId: 5036,
-    vendorName: "Xpress Enterprises",
-    vendorContact: "+919768726540",
-    customerId: 8704,
-    customerName: "Jeans Stop",
-    customerContact: "+919320978707",
-    location: "India - Maharashtra - Mumbai",
-    productName: "20L Jar",
-    purchaseCan: 3,
-    emptyCan: 3,
-    balanceCan: 5,
-    rate: 35,
-  },
-];
+const EMPTY_SUMMARY = {
+  cardsInRange: 0,
+  soldCans: 0,
+  emptyCans: 0,
+  balanceSum: 0,
+};
 
 export default function OrdersViaVendorPage() {
-  const [items, setItems] = useState<ViaVendorCardRow[]>(FALLBACK_CARDS);
-  const [total, setTotal] = useState(FALLBACK_CARDS.length);
-  const [summary, setSummary] = useState({
-    cardsInRange: 4,
-    soldCans: 10,
-    emptyCans: 10,
-    balanceSum: 15,
-  });
+  const router = useRouter();
+
+  const [items, setItems] = useState<ViaVendorCardRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [fromDate, setFromDate] = useState(TODAY_ISO);
   const [toDate, setToDate] = useState(TODAY_ISO);
   const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<SortOrderValue>("desc");
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchFeedResult = useCallback(async (): Promise<
+    | { status: "unauthorized" }
+    | { status: "error"; error: string }
+    | {
+        status: "ok";
+        items: ViaVendorCardRow[];
+        total: number;
+        summary: typeof EMPTY_SUMMARY;
+      }
+  > => {
+    try {
+      const res = await apiFetch(API_ENDPOINTS.activity.viaVendor, {
+        params: {
+          fromDate,
+          toDate,
+          search: search.trim() || undefined,
+          sortOrder,
+          page,
+          limit: pageSize,
+        },
+      });
+      if (res.status === 401) return { status: "unauthorized" };
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json.data) {
+        return {
+          status: "error",
+          error:
+            (json?.error?.message as string) ||
+            "Failed to load via-vendor orders feed.",
+        };
+      }
+      const nextItems = Array.isArray(json.data.items)
+        ? (json.data.items as ViaVendorCardRow[])
+        : [];
+      return {
+        status: "ok",
+        items: nextItems,
+        total: Number(json.data.pagination?.total ?? nextItems.length) || 0,
+        summary: json.data.summary ?? EMPTY_SUMMARY,
+      };
+    } catch {
+      return { status: "error", error: "Unable to reach server." };
+    }
+  }, [fromDate, toDate, search, sortOrder, page, pageSize]);
+
+  const handleFeedOutcome = useCallback(
+    (result: Awaited<ReturnType<typeof fetchFeedResult>>) => {
+      if (result.status === "unauthorized") {
+        clearAdminSession();
+        router.replace("/login");
+        return;
+      }
+      if (result.status === "error") {
+        setError(result.error);
+      } else {
+        setError(null);
+        setItems(result.items);
+        setTotal(result.total);
+        setSummary(result.summary);
+      }
+      setLoading(false);
+    },
+    [router],
+  );
 
   const loadFeed = useCallback(async () => {
-    setLoading(true);
-    try {
-      const url = buildApiUrl(API_ENDPOINTS.activity.viaVendor, {
-        fromDate,
-        toDate,
-        search,
-        page,
-        limit: pageSize,
-      });
-      const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json?.success && json.data) {
-        const nextItems = json.data.items ?? [];
-        setItems(nextItems);
-        setTotal(json.data.pagination?.total ?? 0);
-        if (json.data.summary) {
-          setSummary(json.data.summary);
-        }
-      }
-    } catch {
-      // Keep preview data when offline/unauthenticated.
-    } finally {
-      setLoading(false);
-    }
-  }, [fromDate, toDate, search, page, pageSize]);
+    const result = await fetchFeedResult();
+    handleFeedOutcome(result);
+  }, [fetchFeedResult, handleFeedOutcome]);
 
   useEffect(() => {
-    void loadFeed();
-  }, [loadFeed]);
+    let cancelled = false;
+    void fetchFeedResult().then((result) => {
+      if (!cancelled) handleFeedOutcome(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchFeedResult, handleFeedOutcome]);
 
   const handleExportCsv = async () => {
-    const url = buildApiUrl(API_ENDPOINTS.activity.viaVendor, {
-      fromDate,
-      toDate,
-      search,
-      format: "csv",
-    });
-    const res = await fetch(url, { credentials: "include" });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `via_vendor_${fromDate}_to_${toDate}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    setError(null);
+    try {
+      const res = await apiFetch(API_ENDPOINTS.activity.viaVendor, {
+        params: {
+          fromDate,
+          toDate,
+          search: search.trim() || undefined,
+          format: "csv",
+        },
+      });
+      if (res.status === 401) {
+        clearAdminSession();
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) {
+        setError("Failed to export CSV.");
+        return;
+      }
+      const blob = await res.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `via_vendor_${fromDate}_to_${toDate}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setError("Failed to export CSV.");
+    }
   };
 
   return (
@@ -167,7 +175,7 @@ export default function OrdersViaVendorPage() {
           <button
             type="button"
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-black shadow-2xs transition hover:bg-sky-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-black shadow-2xs transition hover:bg-sky-50"
           >
             <Download className="h-3.5 w-3.5 text-sky-600" />
             <span>Export CSV</span>
@@ -175,15 +183,24 @@ export default function OrdersViaVendorPage() {
 
           <button
             type="button"
-            onClick={() => void loadFeed()}
+            onClick={() => {
+              setLoading(true);
+              void loadFeed();
+            }}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-sky-400/30 transition hover:brightness-105 disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-sky-400/30 transition hover:brightness-105 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] font-medium text-rose-700">
+          {error}
+        </div>
+      )}
 
       {/* 4-Card Summary Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -236,6 +253,7 @@ export default function OrdersViaVendorPage() {
             type="date"
             value={fromDate}
             onChange={(e) => {
+              setLoading(true);
               setFromDate(e.target.value);
               setPage(1);
             }}
@@ -250,6 +268,7 @@ export default function OrdersViaVendorPage() {
             type="date"
             value={toDate}
             onChange={(e) => {
+              setLoading(true);
               setToDate(e.target.value);
               setPage(1);
             }}
@@ -264,6 +283,7 @@ export default function OrdersViaVendorPage() {
             type="text"
             value={search}
             onChange={(e) => {
+              setLoading(true);
               setSearch(e.target.value);
               setPage(1);
             }}
@@ -272,12 +292,22 @@ export default function OrdersViaVendorPage() {
           />
         </div>
 
+        <SortOrderSelect
+          value={sortOrder}
+          onChange={(nextSort) => {
+            setLoading(true);
+            setSortOrder(nextSort);
+            setPage(1);
+          }}
+        />
+
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-slate-600">
           <span>Show</span>
           <div className="relative">
             <select
               value={pageSize}
               onChange={(e) => {
+                setLoading(true);
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
@@ -302,7 +332,10 @@ export default function OrdersViaVendorPage() {
         fromDate={fromDate}
         toDate={toDate}
         loading={loading}
-        onPageChange={setPage}
+        onPageChange={(nextPage) => {
+          setLoading(true);
+          setPage(nextPage);
+        }}
       />
     </div>
   );

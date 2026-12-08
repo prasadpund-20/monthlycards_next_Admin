@@ -1,25 +1,43 @@
 "use client";
 
 import React from "react";
-import { Bell, Calendar, ChevronDown } from "lucide-react";
+import { Bell, Calendar, ChevronDown, RefreshCw } from "lucide-react";
 
 interface DashboardHeaderProps {
   periodType: string;
   onPeriodTypeChange: (value: string) => void;
   windowDays: string;
   onWindowDaysChange: (value: string) => void;
-  selectedMonth: string;
-  onSelectedMonthChange: (value: string) => void;
+  year: number;
+  month: number;
+  onYearMonthChange: (year: number, month: number) => void;
+  periodLabel: string;
+  loading?: boolean;
+  onRefresh?: () => void;
 }
+
+const MONTH_OPTIONS = [
+  { label: "Dec 2026", year: 2026, month: 12 },
+  { label: "Nov 2026", year: 2026, month: 11 },
+  { label: "Oct 2026", year: 2026, month: 10 },
+  { label: "Jan 2026", year: 2026, month: 1 },
+  { label: "Dec 2025", year: 2025, month: 12 },
+];
 
 export function DashboardHeader({
   periodType,
   onPeriodTypeChange,
   windowDays,
   onWindowDaysChange,
-  selectedMonth,
-  onSelectedMonthChange,
+  year,
+  month,
+  onYearMonthChange,
+  periodLabel,
+  loading = false,
+  onRefresh,
 }: DashboardHeaderProps) {
+  const ymValue = `${year}-${month}`;
+
   return (
     <div className="flex flex-col gap-2">
       {/* Top Row: Welcome back on left + Notification/Admin on right */}
@@ -29,6 +47,18 @@ export function DashboardHeader({
         </p>
 
         <div className="flex items-center gap-3">
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={loading}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-100 bg-white text-sky-600 shadow-2xs transition hover:bg-sky-50 disabled:opacity-50"
+              aria-label="Refresh dashboard"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          )}
+
           <button
             type="button"
             className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-sky-100 bg-white text-slate-700 shadow-2xs transition hover:bg-sky-50"
@@ -79,38 +109,50 @@ export function DashboardHeader({
             <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           </div>
 
-          <div className="relative">
-            <select
-              value={windowDays}
-              onChange={(e) => onWindowDaysChange(e.target.value)}
-              className="appearance-none rounded-xl border border-sky-200/80 bg-white py-2 pl-3.5 pr-9 text-[13px] font-semibold text-black shadow-2xs outline-none transition focus:border-sky-400"
-              aria-label="Window Days"
-            >
-              <option value="1">Today (1 Day)</option>
-              <option value="7">Last 7 Days</option>
-              <option value="30">Last 30 Days</option>
-              <option value="90">Last 90 Days</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-          </div>
+          {periodType === "rolling" && (
+            <div className="relative">
+              <select
+                value={windowDays}
+                onChange={(e) => onWindowDaysChange(e.target.value)}
+                className="appearance-none rounded-xl border border-sky-200/80 bg-white py-2 pl-3.5 pr-9 text-[13px] font-semibold text-black shadow-2xs outline-none transition focus:border-sky-400"
+                aria-label="Window Days"
+              >
+                <option value="1">Today (1 Day)</option>
+                <option value="7">Last 7 Days</option>
+                <option value="30">Last 30 Days</option>
+                <option value="90">Last 90 Days</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </div>
+          )}
 
-          <div className="relative">
-            <select
-              value={selectedMonth}
-              onChange={(e) => onSelectedMonthChange(e.target.value)}
-              className="appearance-none rounded-xl border border-sky-200/80 bg-white py-2 pl-3.5 pr-9 text-[13px] font-semibold text-black shadow-2xs outline-none transition focus:border-sky-400"
-              aria-label="Month"
-            >
-              <option value="2025-01">Jan 2025</option>
-              <option value="2024-12">Dec 2024</option>
-              <option value="2024-11">Nov 2024</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-          </div>
+          {periodType !== "rolling" && (
+            <div className="relative">
+              <select
+                value={ymValue}
+                onChange={(e) => {
+                  const [y, m] = e.target.value.split("-").map(Number);
+                  onYearMonthChange(y, m);
+                }}
+                className="appearance-none rounded-xl border border-sky-200/80 bg-white py-2 pl-3.5 pr-9 text-[13px] font-semibold text-black shadow-2xs outline-none transition focus:border-sky-400"
+                aria-label="Month"
+              >
+                {MONTH_OPTIONS.map((opt) => (
+                  <option
+                    key={`${opt.year}-${opt.month}`}
+                    value={`${opt.year}-${opt.month}`}
+                  >
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </div>
+          )}
 
           <div className="inline-flex items-center gap-2 rounded-xl border border-sky-200/80 bg-white px-3.5 py-2 text-[13px] font-semibold text-black shadow-2xs">
             <Calendar className="h-4 w-4 text-sky-600" />
-            <span>Dec 03, 2024 – Jan 02, 2025</span>
+            <span>{periodLabel}</span>
           </div>
         </div>
       </div>

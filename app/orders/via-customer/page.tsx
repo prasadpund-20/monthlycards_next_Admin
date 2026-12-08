@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Download,
@@ -9,121 +10,153 @@ import {
   Search,
   ShoppingBag,
 } from "lucide-react";
-import { API_ENDPOINTS, buildApiUrl } from "@/lib/api/endpoints";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { apiFetch, clearAdminSession } from "@/lib/api/client";
+import {
+  SortOrderSelect,
+  SortOrderValue,
+} from "../../components/SortOrderSelect";
 import {
   ViaCustomerOrderRow,
   ViaCustomerTable,
 } from "../../components/orders/ViaCustomerTable";
 
-const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const TODAY_ISO = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
 
-const FALLBACK_ORDERS: ViaCustomerOrderRow[] = [
-  {
-    id: 53528,
-    date: TODAY_ISO,
-    vendorId: 5012,
-    vendorName: "Nazmus Enterprises",
-    customerId: 8801,
-    customerName: "Pritom Bera (Gouri Fish)",
-    qty: 1,
-    status: "pending",
-    placedBy: "customer",
-  },
-  {
-    id: 53527,
-    date: TODAY_ISO,
-    vendorId: 5012,
-    vendorName: "Nazmus Enterprises",
-    customerId: 8802,
-    customerName: "Gouri Kaki (Fish)",
-    qty: 2,
-    status: "pending",
-    placedBy: "customer",
-  },
-  {
-    id: 53519,
-    date: TODAY_ISO,
-    vendorId: 5024,
-    vendorName: "Manava Enterprises (Gangajal)",
-    customerId: 8810,
-    customerName: "Pankaj Sahane",
-    qty: 1,
-    status: "pending",
-    placedBy: "customer",
-  },
-  {
-    id: 53516,
-    date: TODAY_ISO,
-    vendorId: 5012,
-    vendorName: "Nazmus Enterprises",
-    customerId: 8815,
-    customerName: "Ansar Murgan Para",
-    qty: 1,
-    status: "completed",
-    placedBy: "customer",
-  },
-];
+const EMPTY_SUMMARY = {
+  ordersInRange: 0,
+  totalQuantity: 0,
+};
 
 export default function OrdersViaCustomerPage() {
-  const [items, setItems] = useState<ViaCustomerOrderRow[]>(FALLBACK_ORDERS);
-  const [total, setTotal] = useState(FALLBACK_ORDERS.length);
-  const [summary, setSummary] = useState({
-    ordersInRange: 4,
-    totalQuantity: 5,
-  });
+  const router = useRouter();
+
+  const [items, setItems] = useState<ViaCustomerOrderRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [fromDate, setFromDate] = useState(TODAY_ISO);
   const [toDate, setToDate] = useState(TODAY_ISO);
   const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<SortOrderValue>("desc");
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchFeedResult = useCallback(async (): Promise<
+    | { status: "unauthorized" }
+    | { status: "error"; error: string }
+    | {
+        status: "ok";
+        items: ViaCustomerOrderRow[];
+        total: number;
+        summary: typeof EMPTY_SUMMARY;
+      }
+  > => {
+    try {
+      const res = await apiFetch(API_ENDPOINTS.activity.viaCustomer, {
+        params: {
+          fromDate,
+          toDate,
+          search: search.trim() || undefined,
+          sortOrder,
+          page,
+          limit: pageSize,
+        },
+      });
+      if (res.status === 401) return { status: "unauthorized" };
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json.data) {
+        return {
+          status: "error",
+          error:
+            (json?.error?.message as string) ||
+            "Failed to load via-customer orders feed.",
+        };
+      }
+      const nextItems = Array.isArray(json.data.items)
+        ? (json.data.items as ViaCustomerOrderRow[])
+        : [];
+      return {
+        status: "ok",
+        items: nextItems,
+        total: Number(json.data.pagination?.total ?? nextItems.length) || 0,
+        summary: json.data.summary ?? EMPTY_SUMMARY,
+      };
+    } catch {
+      return { status: "error", error: "Unable to reach server." };
+    }
+  }, [fromDate, toDate, search, sortOrder, page, pageSize]);
+
+  const handleFeedOutcome = useCallback(
+    (result: Awaited<ReturnType<typeof fetchFeedResult>>) => {
+      if (result.status === "unauthorized") {
+        clearAdminSession();
+        router.replace("/login");
+        return;
+      }
+      if (result.status === "error") {
+        setError(result.error);
+      } else {
+        setError(null);
+        setItems(result.items);
+        setTotal(result.total);
+        setSummary(result.summary);
+      }
+      setLoading(false);
+    },
+    [router],
+  );
 
   const loadFeed = useCallback(async () => {
-    setLoading(true);
-    try {
-      const url = buildApiUrl(API_ENDPOINTS.activity.viaCustomer, {
-        fromDate,
-        toDate,
-        search,
-        page,
-        limit: pageSize,
-      });
-      const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json?.success && json.data) {
-        setItems(json.data.items ?? []);
-        setTotal(json.data.pagination?.total ?? 0);
-        if (json.data.summary) {
-          setSummary(json.data.summary);
-        }
-      }
-    } catch {
-      // Keep preview data when offline/unauthenticated.
-    } finally {
-      setLoading(false);
-    }
-  }, [fromDate, toDate, search, page, pageSize]);
+    const result = await fetchFeedResult();
+    handleFeedOutcome(result);
+  }, [fetchFeedResult, handleFeedOutcome]);
 
   useEffect(() => {
-    void loadFeed();
-  }, [loadFeed]);
+    let cancelled = false;
+    void fetchFeedResult().then((result) => {
+      if (!cancelled) handleFeedOutcome(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchFeedResult, handleFeedOutcome]);
 
   const handleExportCsv = async () => {
-    const url = buildApiUrl(API_ENDPOINTS.activity.viaCustomer, {
-      fromDate,
-      toDate,
-      search,
-      format: "csv",
-    });
-    const res = await fetch(url, { credentials: "include" });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `via_customer_${fromDate}_to_${toDate}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    setError(null);
+    try {
+      const res = await apiFetch(API_ENDPOINTS.activity.viaCustomer, {
+        params: {
+          fromDate,
+          toDate,
+          search: search.trim() || undefined,
+          format: "csv",
+        },
+      });
+      if (res.status === 401) {
+        clearAdminSession();
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) {
+        setError("Failed to export CSV.");
+        return;
+      }
+      const blob = await res.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `via_customer_${fromDate}_to_${toDate}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setError("Failed to export CSV.");
+    }
   };
 
   return (
@@ -138,7 +171,7 @@ export default function OrdersViaCustomerPage() {
           <button
             type="button"
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-black shadow-2xs transition hover:bg-sky-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-black shadow-2xs transition hover:bg-sky-50"
           >
             <Download className="h-3.5 w-3.5 text-sky-600" />
             <span>Export CSV</span>
@@ -146,15 +179,24 @@ export default function OrdersViaCustomerPage() {
 
           <button
             type="button"
-            onClick={() => void loadFeed()}
+            onClick={() => {
+              setLoading(true);
+              void loadFeed();
+            }}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-sky-400/30 transition hover:brightness-105 disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-sky-400/30 transition hover:brightness-105 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] font-medium text-rose-700">
+          {error}
+        </div>
+      )}
 
       {/* 2-Card Summary Strip */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-xl">
@@ -187,6 +229,7 @@ export default function OrdersViaCustomerPage() {
             type="date"
             value={fromDate}
             onChange={(e) => {
+              setLoading(true);
               setFromDate(e.target.value);
               setPage(1);
             }}
@@ -201,6 +244,7 @@ export default function OrdersViaCustomerPage() {
             type="date"
             value={toDate}
             onChange={(e) => {
+              setLoading(true);
               setToDate(e.target.value);
               setPage(1);
             }}
@@ -215,6 +259,7 @@ export default function OrdersViaCustomerPage() {
             type="text"
             value={search}
             onChange={(e) => {
+              setLoading(true);
               setSearch(e.target.value);
               setPage(1);
             }}
@@ -223,12 +268,22 @@ export default function OrdersViaCustomerPage() {
           />
         </div>
 
+        <SortOrderSelect
+          value={sortOrder}
+          onChange={(nextSort) => {
+            setLoading(true);
+            setSortOrder(nextSort);
+            setPage(1);
+          }}
+        />
+
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-slate-600">
           <span>Show</span>
           <div className="relative">
             <select
               value={pageSize}
               onChange={(e) => {
+                setLoading(true);
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
@@ -253,7 +308,10 @@ export default function OrdersViaCustomerPage() {
         fromDate={fromDate}
         toDate={toDate}
         loading={loading}
-        onPageChange={setPage}
+        onPageChange={(nextPage) => {
+          setLoading(true);
+          setPage(nextPage);
+        }}
       />
     </div>
   );

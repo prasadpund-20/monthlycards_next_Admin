@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Crown, X } from "lucide-react";
 
 export interface PlanOption {
@@ -16,6 +16,7 @@ interface GrantSubscriptionModalProps {
     vendorId: number;
     name: string;
     effectiveStatus: string;
+    endDate?: string | null;
   } | null;
   plans: PlanOption[];
   submitting: boolean;
@@ -24,9 +25,33 @@ interface GrantSubscriptionModalProps {
     planId: number;
     billingCycle: "monthly" | "annual" | "custom";
     durationDays?: number;
+    startFrom?: "auto" | "today";
     amount?: number;
     refNo: string;
   }) => void;
+}
+
+function addDaysIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function addMonthsIso(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10);
+}
+
+function addYearsIso(iso: string, years: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y + years, m - 1, d)).toISOString().slice(0, 10);
+}
+
+function diffDaysIso(fromIso: string, toIso: string): number {
+  const [y1, m1, d1] = fromIso.split("-").map(Number);
+  const [y2, m2, d2] = toIso.split("-").map(Number);
+  return Math.round(
+    (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000,
+  );
 }
 
 export function GrantSubscriptionModal({
@@ -36,23 +61,71 @@ export function GrantSubscriptionModal({
   onClose,
   onSubmit,
 }: GrantSubscriptionModalProps) {
-  const paidPlans = plans.filter((p) => p.name.toLowerCase() !== "free");
-  const availablePlans = paidPlans.length > 0 ? paidPlans : plans;
+  const availablePlans = useMemo(() => {
+    const paidPlans = plans.filter((p) => p.name.toLowerCase() !== "free");
+    return paidPlans.length > 0 ? paidPlans : plans;
+  }, [plans]);
 
-  const [planId, setPlanId] = useState<number>(availablePlans[0]?.id ?? 2);
+  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
   const [billingCycle, setBillingCycle] = useState<
     "monthly" | "annual" | "custom"
   >("monthly");
   const [durationDays, setDurationDays] = useState("30");
-  const [amount, setAmount] = useState("349");
+  const [startFrom, setStartFrom] = useState<"auto" | "today">("auto");
+  const [customAmount, setCustomAmount] = useState<string | null>(null);
   const [refNo, setRefNo] = useState("ADMIN_MANUAL");
 
-  useEffect(() => {
-    const selected = availablePlans.find((p) => p.id === planId);
-    if (!selected) return;
-    if (billingCycle === "annual") setAmount(selected.annual || "0");
-    else if (billingCycle === "monthly") setAmount(selected.monthly || "0");
-  }, [planId, billingCycle, availablePlans]);
+  const todayIso = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date()),
+    [],
+  );
+
+  const validExistingEnd =
+    vendor?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(vendor.endDate)
+      ? vendor.endDate
+      : null;
+  const hasFutureExpiry = Boolean(validExistingEnd && validExistingEnd > todayIso);
+  const carriedDays =
+    hasFutureExpiry && validExistingEnd
+      ? diffDaysIso(todayIso, validExistingEnd)
+      : 0;
+  const effectiveBaseDate =
+    startFrom === "auto" && hasFutureExpiry && validExistingEnd
+      ? validExistingEnd
+      : todayIso;
+  const previewEndDate =
+    billingCycle === "custom"
+      ? addDaysIso(effectiveBaseDate, Math.max(1, Number(durationDays) || 1))
+      : billingCycle === "annual"
+        ? addYearsIso(effectiveBaseDate, 1)
+        : addMonthsIso(effectiveBaseDate, 1);
+
+  const resolvedPlanId = useMemo(() => {
+    if (
+      selectedPlanId !== null &&
+      availablePlans.some((p) => p.id === selectedPlanId)
+    ) {
+      return selectedPlanId;
+    }
+    return availablePlans[0]?.id ?? 2;
+  }, [selectedPlanId, availablePlans]);
+
+  const selectedPlan = useMemo(
+    () => availablePlans.find((p) => p.id === resolvedPlanId) ?? null,
+    [availablePlans, resolvedPlanId],
+  );
+
+  const defaultPlanAmount =
+    billingCycle === "annual"
+      ? selectedPlan?.annual || "0"
+      : selectedPlan?.monthly || "349";
+  const amount = customAmount ?? defaultPlanAmount;
 
   if (!vendor) return null;
 
@@ -80,33 +153,62 @@ export function GrantSubscriptionModal({
           onSubmit={(e) => {
             e.preventDefault();
             onSubmit({
-              planId,
+              planId: resolvedPlanId,
               billingCycle,
               durationDays:
                 billingCycle === "custom" ? Number(durationDays) : undefined,
+              startFrom,
               amount: Number(amount),
               refNo: refNo.trim() || "ADMIN_MANUAL",
             });
           }}
           className="space-y-4 p-5"
         >
-          <div className="rounded-xl bg-sky-50/70 px-3.5 py-2.5 text-[12px]">
+          <div className="rounded-xl bg-sky-50/70 px-3.5 py-2.5 text-[12px] space-y-1">
             <p className="font-semibold text-black">{vendor.name}</p>
             <p className="text-slate-600">
               Current status:{" "}
               <span className="font-semibold text-sky-700">
                 {vendor.effectiveStatus}
               </span>
+              {validExistingEnd ? ` · Ends ${validExistingEnd}` : ""}
+              {carriedDays > 0 ? ` (${carriedDays}d left)` : ""}
+            </p>
+            <p className="text-emerald-700 font-semibold">
+              New expiry: {previewEndDate}
+              {startFrom === "auto" && carriedDays > 0
+                ? ` (keeps +${carriedDays} remaining days)`
+                : ""}
             </p>
           </div>
+
+          {hasFutureExpiry && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-sky-100 bg-sky-50/40 px-3 py-2 text-[12px] font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={startFrom === "auto"}
+                onChange={(e) =>
+                  setStartFrom(e.target.checked ? "auto" : "today")
+                }
+                className="h-4 w-4 accent-sky-600"
+              />
+              <span>
+                Carry over remaining {carriedDays} days (stack from{" "}
+                {validExistingEnd})
+              </span>
+            </label>
+          )}
 
           <div>
             <label className="mb-1 block text-[12px] font-semibold text-slate-700">
               Plan
             </label>
             <select
-              value={planId}
-              onChange={(e) => setPlanId(Number(e.target.value))}
+              value={resolvedPlanId}
+              onChange={(e) => {
+                setSelectedPlanId(Number(e.target.value));
+                setCustomAmount(null);
+              }}
               className="w-full rounded-xl border border-sky-200 px-3 py-2 text-[13px] font-semibold text-black outline-none focus:border-sky-400"
             >
               {availablePlans.map((p) => (
@@ -124,11 +226,12 @@ export function GrantSubscriptionModal({
               </label>
               <select
                 value={billingCycle}
-                onChange={(e) =>
+                onChange={(e) => {
                   setBillingCycle(
                     e.target.value as "monthly" | "annual" | "custom",
-                  )
-                }
+                  );
+                  setCustomAmount(null);
+                }}
                 className="w-full rounded-xl border border-sky-200 px-3 py-2 text-[13px] font-semibold text-black outline-none focus:border-sky-400"
               >
                 <option value="monthly">Monthly</option>
@@ -145,7 +248,7 @@ export function GrantSubscriptionModal({
                 type="number"
                 min={0}
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setCustomAmount(e.target.value)}
                 className="w-full rounded-xl border border-sky-200 px-3 py-2 text-[13px] font-semibold text-black outline-none focus:border-sky-400"
               />
             </div>

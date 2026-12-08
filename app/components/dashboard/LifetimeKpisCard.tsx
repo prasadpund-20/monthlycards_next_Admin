@@ -11,59 +11,76 @@ import {
   Users,
 } from "lucide-react";
 
-const LIFETIME_KPIS = [
-  { label: "Vendors", value: "4,892", icon: Store, iconColor: "text-sky-600" },
-  {
-    label: "Customers",
-    value: "1,28,430",
-    icon: Users,
-    iconColor: "text-indigo-600",
-  },
-  {
-    label: "Orders (Via Vendor)",
-    value: "3,24,102",
-    icon: ShoppingCart,
-    iconColor: "text-emerald-600",
-  },
-  {
-    label: "Orders (Via Customer)",
-    value: "1,76,520",
-    icon: ShoppingCart,
-    iconColor: "text-amber-500",
-  },
-  {
-    label: "Orders (Combined)",
-    value: "5,00,622",
-    icon: Layers,
-    iconColor: "text-violet-600",
-  },
-  {
-    label: "Revenue",
-    value: "₹ 8,42,76,540",
-    icon: IndianRupee,
-    iconColor: "text-green-600",
-  },
-  {
-    label: "Subscriptions",
-    value: "18,320",
-    icon: Crown,
-    iconColor: "text-orange-500",
-  },
-  {
-    label: "App Downloads",
-    value: "2,45,870",
-    icon: Download,
-    iconColor: "text-sky-600",
-  },
-  {
-    label: "Open Help Queries",
-    value: "142",
-    icon: Headset,
-    iconColor: "text-rose-500",
-  },
-];
+export interface LifetimeKpisData {
+  vendors: number;
+  customers: number;
+  ordersViaVendor: number;
+  ordersViaCustomer: number;
+  ordersCombined: number;
+  revenue: number;
+  subscriptions: number;
+  appDownloads: number;
+  openHelpQueries: number;
+}
 
-export function LifetimeKpisCard() {
+export function LifetimeKpisCard({ data }: { data: LifetimeKpisData }) {
+  const kpis = [
+    {
+      label: "Vendors",
+      value: data.vendors.toLocaleString("en-IN"),
+      icon: Store,
+      iconColor: "text-sky-600",
+    },
+    {
+      label: "Customers",
+      value: data.customers.toLocaleString("en-IN"),
+      icon: Users,
+      iconColor: "text-indigo-600",
+    },
+    {
+      label: "Orders (Via Vendor)",
+      value: data.ordersViaVendor.toLocaleString("en-IN"),
+      icon: ShoppingCart,
+      iconColor: "text-emerald-600",
+    },
+    {
+      label: "Orders (Via Customer)",
+      value: data.ordersViaCustomer.toLocaleString("en-IN"),
+      icon: ShoppingCart,
+      iconColor: "text-amber-500",
+    },
+    {
+      label: "Orders (Combined)",
+      value: data.ordersCombined.toLocaleString("en-IN"),
+      icon: Layers,
+      iconColor: "text-violet-600",
+    },
+    {
+      label: "Revenue",
+      value: `₹ ${data.revenue.toLocaleString("en-IN")}`,
+      icon: IndianRupee,
+      iconColor: "text-green-600",
+    },
+    {
+      label: "Subscriptions",
+      value: data.subscriptions.toLocaleString("en-IN"),
+      icon: Crown,
+      iconColor: "text-orange-500",
+    },
+    {
+      label: "App Downloads",
+      value: data.appDownloads.toLocaleString("en-IN"),
+      icon: Download,
+      iconColor: "text-sky-600",
+    },
+    {
+      label: "Open Help Queries",
+      value: data.openHelpQueries.toLocaleString("en-IN"),
+      icon: Headset,
+      iconColor: "text-rose-500",
+    },
+  ];
+
   return (
     <section className="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-[0_8px_24px_-12px_rgba(14,165,233,0.18)]">
       <div className="flex items-center gap-2 border-b border-sky-100 bg-sky-50/70 px-5 py-3">
@@ -75,7 +92,7 @@ export function LifetimeKpisCard() {
       </div>
 
       <div className="grid grid-cols-2 gap-y-5 divide-y divide-sky-100/70 p-5 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 lg:divide-x lg:divide-y-0">
-        {LIFETIME_KPIS.map((kpi) => {
+        {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
             <div

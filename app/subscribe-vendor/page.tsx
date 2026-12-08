@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown, Download, RefreshCw, Search } from "lucide-react";
-import { API_ENDPOINTS, buildApiUrl } from "@/lib/api/endpoints";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { apiFetch, clearAdminSession } from "@/lib/api/client";
 import {
   GrantSubscriptionModal,
   PlanOption,
@@ -11,164 +13,189 @@ import {
   SubscribableVendorRow,
   SubscribeVendorTable,
 } from "../components/subscribe-vendor/SubscribeVendorTable";
-
-const FALLBACK_PLANS: PlanOption[] = [
-  { id: 2, name: "Pro", monthly: "349", annual: "3899", currency: "INR" },
-];
-
-const FALLBACK_VENDORS: SubscribableVendorRow[] = [
-  {
-    vendorId: 5042,
-    name: "Water King",
-    contact: "+917417125230",
-    email: "anjumbegam8218@gmail.com",
-    joinDate: "2026-12-04",
-    endDate: "2027-01-24",
-    subscriptionType: "Pro",
-    effectiveStatus: "Pro",
-    canSubscribe: false,
-  },
-  {
-    vendorId: 5039,
-    name: "Sandeep",
-    contact: "+918619501196",
-    email: "sainisandeep9465@gmail.com",
-    joinDate: "2026-12-02",
-    endDate: "2026-12-22",
-    subscriptionType: "Free",
-    effectiveStatus: "Free",
-    canSubscribe: true,
-  },
-  {
-    vendorId: 5037,
-    name: "Sathya Water Supply",
-    contact: "+919344689205",
-    email: "reswaran210@gmail.com",
-    joinDate: "2026-12-01",
-    endDate: "2026-12-21",
-    subscriptionType: "Free",
-    effectiveStatus: "Free",
-    canSubscribe: true,
-  },
-  {
-    vendorId: 5035,
-    name: "Prasad",
-    contact: "+919130314834",
-    email: "prasad.pund@creatoactive.com",
-    joinDate: "2026-11-30",
-    endDate: "2027-01-20",
-    subscriptionType: "Pro",
-    effectiveStatus: "Pro",
-    canSubscribe: false,
-  },
-];
+import {
+  SortOrderSelect,
+  SortOrderValue,
+} from "../components/SortOrderSelect";
 
 export default function SubscribeVendorPage() {
-  const [vendors, setVendors] =
-    useState<SubscribableVendorRow[]>(FALLBACK_VENDORS);
-  const [total, setTotal] = useState(FALLBACK_VENDORS.length);
-  const [plans, setPlans] = useState<PlanOption[]>(FALLBACK_PLANS);
+  const router = useRouter();
+
+  const [vendors, setVendors] = useState<SubscribableVendorRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [plans, setPlans] = useState<PlanOption[]>([]);
   const [search, setSearch] = useState("");
   const [eligibility, setEligibility] = useState<"all" | "eligible" | "paid">(
     "all",
   );
+  const [sortOrder, setSortOrder] = useState<SortOrderValue>("desc");
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedVendor, setSelectedVendor] =
     useState<SubscribableVendorRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const loadVendors = useCallback(async () => {
-    setLoading(true);
+  const fetchVendorsResult = useCallback(async (): Promise<
+    | { status: "unauthorized" }
+    | { status: "error"; error: string }
+    | { status: "ok"; items: SubscribableVendorRow[]; total: number }
+  > => {
     try {
-      const url = buildApiUrl(API_ENDPOINTS.vendors.subscribable, {
-        page,
-        limit: pageSize,
-        search,
+      const res = await apiFetch(API_ENDPOINTS.vendors.subscribable, {
+        params: {
+          page,
+          limit: pageSize,
+          sortOrder,
+          search: search.trim() || undefined,
+        },
       });
-      const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json?.success && json.data) {
-        setVendors(json.data.items ?? []);
-        setTotal(json.data.pagination?.total ?? 0);
+      if (res.status === 401) return { status: "unauthorized" };
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json.data) {
+        return {
+          status: "error",
+          error:
+            (json?.error?.message as string) ||
+            "Failed to load subscribable vendors.",
+        };
       }
+      const items = Array.isArray(json.data.items)
+        ? (json.data.items as SubscribableVendorRow[])
+        : [];
+      return {
+        status: "ok",
+        items,
+        total: Number(json.data.pagination?.total ?? items.length) || 0,
+      };
     } catch {
-      // Keep preview data when offline/unauthenticated.
-    } finally {
-      setLoading(false);
+      return { status: "error", error: "Unable to reach server." };
     }
-  }, [page, pageSize, search]);
+  }, [page, pageSize, sortOrder, search]);
+
+  const handleVendorsOutcome = useCallback(
+    (result: Awaited<ReturnType<typeof fetchVendorsResult>>) => {
+      if (result.status === "unauthorized") {
+        clearAdminSession();
+        router.replace("/login");
+        return;
+      }
+      if (result.status === "error") {
+        setError(result.error);
+      } else {
+        setError(null);
+        setVendors(result.items);
+        setTotal(result.total);
+      }
+      setLoading(false);
+    },
+    [router],
+  );
+
+  const loadVendors = useCallback(async () => {
+    const result = await fetchVendorsResult();
+    handleVendorsOutcome(result);
+  }, [fetchVendorsResult, handleVendorsOutcome]);
 
   useEffect(() => {
-    void loadVendors();
-  }, [loadVendors]);
+    let cancelled = false;
+    void fetchVendorsResult().then((result) => {
+      if (!cancelled) handleVendorsOutcome(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchVendorsResult, handleVendorsOutcome]);
 
   useEffect(() => {
+    let cancelled = false;
     const loadPlans = async () => {
       try {
-        const res = await fetch(
-          buildApiUrl(API_ENDPOINTS.plans.list, {
-            country: "India",
-            includeFree: false,
-          }),
-        );
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json?.success && Array.isArray(json.data) && json.data.length) {
+        const res = await apiFetch(API_ENDPOINTS.plans.list, {
+          params: { country: "India", includeFree: false },
+        });
+        if (!res.ok || cancelled) return;
+        const json = await res.json().catch(() => null);
+        if (!cancelled && json?.success && Array.isArray(json.data)) {
           setPlans(json.data);
         }
       } catch {
-        // Keep fallback plans.
+        // Plans load lazily; error surfaced on submit if unavailable.
       }
     };
     void loadPlans();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleGrantSubscription = async (payload: {
     planId: number;
     billingCycle: "monthly" | "annual" | "custom";
     durationDays?: number;
+    startFrom?: "auto" | "today";
     amount?: number;
     refNo: string;
   }) => {
     if (!selectedVendor) return;
     setSubmitting(true);
+    setError(null);
     try {
-      const res = await fetch(
-        buildApiUrl(
-          API_ENDPOINTS.vendors.grantSubscription(selectedVendor.vendorId),
-        ),
+      const res = await apiFetch(
+        API_ENDPOINTS.vendors.grantSubscription(selectedVendor.vendorId),
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
           body: JSON.stringify(payload),
         },
       );
-      if (res.ok) {
-        setSelectedVendor(null);
-        await loadVendors();
+      if (res.status === 401) {
+        clearAdminSession();
+        router.replace("/login");
+        return;
       }
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setError(json?.error?.message || "Failed to activate subscription.");
+        return;
+      }
+      setSelectedVendor(null);
+      setLoading(true);
+      await loadVendors();
+    } catch {
+      setError("Unable to reach server.");
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleExportCsv = async () => {
-    const url = buildApiUrl(API_ENDPOINTS.vendors.subscribable, {
-      search,
-      format: "csv",
-    });
-    const res = await fetch(url, { credentials: "include" });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "subscribe_vendors.csv";
-    link.click();
-    URL.revokeObjectURL(link.href);
+    setError(null);
+    try {
+      const res = await apiFetch(API_ENDPOINTS.vendors.subscribable, {
+        params: {
+          search: search.trim() || undefined,
+          format: "csv",
+        },
+      });
+      if (res.status === 401) {
+        clearAdminSession();
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) {
+        setError("Failed to export CSV.");
+        return;
+      }
+      const blob = await res.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "subscribe_vendors.csv";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setError("Failed to export CSV.");
+    }
   };
 
   const visibleVendors = vendors.filter((v) => {
@@ -189,7 +216,7 @@ export default function SubscribeVendorPage() {
           <button
             type="button"
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-black shadow-2xs transition hover:bg-sky-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-black shadow-2xs transition hover:bg-sky-50"
           >
             <Download className="h-3.5 w-3.5 text-sky-600" />
             <span>Export CSV</span>
@@ -197,15 +224,24 @@ export default function SubscribeVendorPage() {
 
           <button
             type="button"
-            onClick={() => void loadVendors()}
+            onClick={() => {
+              setLoading(true);
+              void loadVendors();
+            }}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-sky-400/30 transition hover:brightness-105 disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-sky-400/30 transition hover:brightness-105 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] font-medium text-rose-700">
+          {error}
+        </div>
+      )}
 
       {/* Compact Single-Row Filter Bar */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-100 bg-white p-2.5 shadow-[0_6px_18px_-12px_rgba(14,165,233,0.14)]">
@@ -221,11 +257,10 @@ export default function SubscribeVendorPage() {
               key={tab.key}
               type="button"
               onClick={() => setEligibility(tab.key)}
-              className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition ${
-                eligibility === tab.key
-                  ? "bg-sky-600 text-white"
-                  : "text-slate-600 hover:text-black"
-              }`}
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-semibold transition ${eligibility === tab.key
+                ? "bg-sky-600 text-white"
+                : "text-slate-600 hover:text-black"
+                }`}
             >
               {tab.label}
             </button>
@@ -238,6 +273,7 @@ export default function SubscribeVendorPage() {
             type="text"
             value={search}
             onChange={(e) => {
+              setLoading(true);
               setSearch(e.target.value);
               setPage(1);
             }}
@@ -246,12 +282,22 @@ export default function SubscribeVendorPage() {
           />
         </div>
 
+        <SortOrderSelect
+          value={sortOrder}
+          onChange={(nextSort) => {
+            setLoading(true);
+            setSortOrder(nextSort);
+            setPage(1);
+          }}
+        />
+
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-slate-600">
           <span>Show</span>
           <div className="relative">
             <select
               value={pageSize}
               onChange={(e) => {
+                setLoading(true);
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
@@ -274,17 +320,23 @@ export default function SubscribeVendorPage() {
         page={page}
         pageSize={pageSize}
         loading={loading}
-        onPageChange={setPage}
+        onPageChange={(nextPage) => {
+          setLoading(true);
+          setPage(nextPage);
+        }}
         onOpenSubscribe={setSelectedVendor}
       />
 
-      <GrantSubscriptionModal
-        vendor={selectedVendor}
-        plans={plans}
-        submitting={submitting}
-        onClose={() => setSelectedVendor(null)}
-        onSubmit={(payload) => void handleGrantSubscription(payload)}
-      />
+      {selectedVendor && (
+        <GrantSubscriptionModal
+          key={selectedVendor.vendorId}
+          vendor={selectedVendor}
+          plans={plans}
+          submitting={submitting}
+          onClose={() => setSelectedVendor(null)}
+          onSubmit={(payload) => void handleGrantSubscription(payload)}
+        />
+      )}
     </div>
   );
 }

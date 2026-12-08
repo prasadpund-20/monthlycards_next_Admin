@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import { API_ENDPOINTS, buildApiUrl } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/client";
+import { AdminPasswordConfirmModal } from "../components/AdminPasswordConfirmModal";
 import { GeoOption, VendorFiltersBar } from "../components/vendor/VendorFiltersBar";
 import { VendorSummaryStrip } from "../components/vendor/VendorSummaryStrip";
 import { AdminVendorRow, VendorTable } from "../components/vendor/VendorTable";
@@ -92,11 +94,15 @@ export default function VendorPage() {
   const [stateId, setStateId] = useState("");
   const [cityId, setCityId] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "suspend">("all");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [statusTargetVendor, setStatusTargetVendor] =
+    useState<AdminVendorRow | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   const loadVendors = useCallback(async () => {
     setLoading(true);
@@ -109,6 +115,7 @@ export default function VendorPage() {
         stateId,
         cityId,
         status,
+        sortOrder,
       });
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) return;
@@ -122,7 +129,7 @@ export default function VendorPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, search, countryId, stateId, cityId, status]);
+  }, [page, pageSize, search, countryId, stateId, cityId, status, sortOrder]);
 
   useEffect(() => {
     void loadVendors();
@@ -201,28 +208,39 @@ export default function VendorPage() {
     }
   };
 
-  const handleToggleSuspend = async (vendor: AdminVendorRow) => {
-    const nextStatus = vendor.status === "suspend" ? "active" : "suspend";
-    setTogglingId(vendor.vendorId);
+  const handleConfirmVendorStatus = async (adminPassword: string) => {
+    if (!statusTargetVendor) return;
+    const nextStatus =
+      statusTargetVendor.status === "suspend" ? "active" : "suspend";
+    setTogglingId(statusTargetVendor.vendorId);
+    setStatusError(null);
     try {
-      const res = await fetch(
-        buildApiUrl(API_ENDPOINTS.vendors.updateStatus(vendor.vendorId)),
+      const res = await apiFetch(
+        API_ENDPOINTS.vendors.updateStatus(statusTargetVendor.vendorId),
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ status: nextStatus }),
+          body: JSON.stringify({ status: nextStatus, adminPassword }),
         },
       );
-      if (res.ok) {
-        setVendors((prev) =>
-          prev.map((row) =>
-            row.vendorId === vendor.vendorId
-              ? { ...row, status: nextStatus }
-              : row,
-          ),
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setStatusError(
+          (json?.error?.message as string) ||
+            "Invalid admin password or failed to update vendor status.",
         );
+        return;
       }
+      setVendors((prev) =>
+        prev.map((row) =>
+          row.vendorId === statusTargetVendor.vendorId
+            ? { ...row, status: nextStatus }
+            : row,
+        ),
+      );
+      setStatusTargetVendor(null);
+    } catch {
+      setStatusError("Unable to reach server.");
     } finally {
       setTogglingId(null);
     }
@@ -235,6 +253,7 @@ export default function VendorPage() {
       stateId,
       cityId,
       status,
+      sortOrder,
       format: "csv",
     });
     const res = await fetch(url, { credentials: "include" });
@@ -291,6 +310,7 @@ export default function VendorPage() {
         stateId={stateId}
         cityId={cityId}
         status={status}
+        sortOrder={sortOrder}
         search={search}
         pageSize={pageSize}
         onCountryChange={(v) => void handleCountryChange(v)}
@@ -301,6 +321,10 @@ export default function VendorPage() {
         }}
         onStatusChange={(v) => {
           setStatus(v);
+          setPage(1);
+        }}
+        onSortOrderChange={(v) => {
+          setSortOrder(v);
           setPage(1);
         }}
         onSearchChange={(v) => {
@@ -321,7 +345,52 @@ export default function VendorPage() {
         loading={loading}
         togglingId={togglingId}
         onPageChange={setPage}
-        onToggleSuspend={(v) => void handleToggleSuspend(v)}
+        onToggleSuspend={(v) => {
+          setStatusError(null);
+          setStatusTargetVendor(v);
+        }}
+      />
+
+      <AdminPasswordConfirmModal
+        key={
+          statusTargetVendor
+            ? `vendor-status-${statusTargetVendor.vendorId}`
+            : "vendor-status-none"
+        }
+        open={Boolean(statusTargetVendor)}
+        title={
+          statusTargetVendor?.status === "suspend"
+            ? `Activate Vendor — ${statusTargetVendor.name}`
+            : `Suspend Vendor — ${statusTargetVendor?.name ?? ""}`
+        }
+        description={
+          statusTargetVendor?.status === "suspend" ? (
+            <>
+              Activating <strong>{statusTargetVendor.name}</strong> (#
+              {statusTargetVendor.vendorId}) will restore their app access.
+              Enter your admin password to confirm.
+            </>
+          ) : (
+            <>
+              Suspending <strong>{statusTargetVendor?.name}</strong> (#
+              {statusTargetVendor?.vendorId}) will log them out and block app
+              access. Enter your admin password to confirm.
+            </>
+          )
+        }
+        confirmLabel={
+          statusTargetVendor?.status === "suspend"
+            ? "Confirm Activate"
+            : "Confirm Suspend"
+        }
+        isDangerOrWarn={statusTargetVendor?.status !== "suspend"}
+        submitting={togglingId !== null}
+        error={statusError}
+        onClose={() => {
+          setStatusTargetVendor(null);
+          setStatusError(null);
+        }}
+        onConfirm={handleConfirmVendorStatus}
       />
     </div>
   );

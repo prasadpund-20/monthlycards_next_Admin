@@ -5,7 +5,7 @@
  */
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
-  "http://localhost:3000/api/v1";
+  "https://monthlycardsnodebe-production.up.railway.app/api/v1";
 
 export const API_ENDPOINTS = {
   auth: {
@@ -79,6 +79,9 @@ export const API_ENDPOINTS = {
 
   plans: {
     list: "/plans",
+    adminList: "/admin/plans",
+    create: "/admin/plans",
+    update: (planId: number | string) => `/admin/plans/${planId}`,
   },
 
   reference: {

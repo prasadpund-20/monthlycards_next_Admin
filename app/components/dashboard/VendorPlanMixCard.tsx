@@ -1,7 +1,25 @@
 import React from "react";
 import { PieChart } from "lucide-react";
 
-export function VendorPlanMixCard() {
+export interface VendorPlanMixData {
+  totalVendors: number;
+  free: number;
+  activePaid: number;
+  expiredPaid: number;
+  paidConversionPct: number;
+}
+
+export function VendorPlanMixCard({ data }: { data: VendorPlanMixData }) {
+  const total = data.totalVendors || 1;
+  const freePct = Math.round((data.free / total) * 1000) / 10;
+  const paidPct = Math.round((data.activePaid / total) * 1000) / 10;
+  const expPct = Math.round((data.expiredPaid / total) * 1000) / 10;
+
+  const circumference = 2 * Math.PI * 38;
+  const freeLen = (data.free / total) * circumference;
+  const paidLen = (data.activePaid / total) * circumference;
+  const expLen = (data.expiredPaid / total) * circumference;
+
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(14,165,233,0.18)]">
       <div className="mb-3 flex items-center gap-2">
@@ -27,7 +45,7 @@ export function VendorPlanMixCard() {
               fill="none"
               stroke="#0284c7"
               strokeWidth="13"
-              strokeDasharray="148.7 238.8"
+              strokeDasharray={`${freeLen} ${circumference}`}
               strokeDashoffset="0"
             />
             <circle
@@ -37,8 +55,8 @@ export function VendorPlanMixCard() {
               fill="none"
               stroke="#10b981"
               strokeWidth="13"
-              strokeDasharray="76.6 238.8"
-              strokeDashoffset="-148.7"
+              strokeDasharray={`${paidLen} ${circumference}`}
+              strokeDashoffset={-freeLen}
             />
             <circle
               cx="50"
@@ -47,13 +65,13 @@ export function VendorPlanMixCard() {
               fill="none"
               stroke="#f59e0b"
               strokeWidth="13"
-              strokeDasharray="13.5 238.8"
-              strokeDashoffset="-225.3"
+              strokeDasharray={`${expLen} ${circumference}`}
+              strokeDashoffset={-(freeLen + paidLen)}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-[18px] font-medium leading-tight tracking-tight text-black">
-              4,892
+              {data.totalVendors.toLocaleString("en-IN")}
             </span>
             <span className="text-[10px] font-medium text-slate-500">
               Vendors
@@ -68,7 +86,10 @@ export function VendorPlanMixCard() {
               Free
             </span>
             <span className="font-semibold text-black">
-              62.3% <span className="font-normal text-slate-500">(3,046)</span>
+              {freePct}%{" "}
+              <span className="font-normal text-slate-500">
+                ({data.free.toLocaleString("en-IN")})
+              </span>
             </span>
           </div>
 
@@ -78,7 +99,10 @@ export function VendorPlanMixCard() {
               Paid (Active)
             </span>
             <span className="font-semibold text-black">
-              32.1% <span className="font-normal text-slate-500">(1,569)</span>
+              {paidPct}%{" "}
+              <span className="font-normal text-slate-500">
+                ({data.activePaid.toLocaleString("en-IN")})
+              </span>
             </span>
           </div>
 
@@ -88,7 +112,10 @@ export function VendorPlanMixCard() {
               Paid (Expired)
             </span>
             <span className="font-semibold text-black">
-              5.6% <span className="font-normal text-slate-500">(277)</span>
+              {expPct}%{" "}
+              <span className="font-normal text-slate-500">
+                ({data.expiredPaid.toLocaleString("en-IN")})
+              </span>
             </span>
           </div>
         </div>
@@ -98,7 +125,9 @@ export function VendorPlanMixCard() {
         <span className="text-[12px] font-semibold text-slate-700">
           Paid Conversion
         </span>
-        <span className="text-[17px] font-semibold text-sky-700">32.1%</span>
+        <span className="text-[17px] font-semibold text-sky-700">
+          {data.paidConversionPct}%
+        </span>
       </div>
     </div>
   );

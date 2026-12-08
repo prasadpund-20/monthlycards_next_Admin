@@ -10,6 +10,7 @@ export interface SubscribableVendorRow {
   email: string | null;
   joinDate: string | null;
   endDate: string | null;
+  daysRemaining?: number;
   subscriptionType: string;
   effectiveStatus: string;
   canSubscribe: boolean;
@@ -125,31 +126,48 @@ export function SubscribeVendorTable({
                     </td>
 
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          isExpired
-                            ? "bg-rose-50 text-rose-700"
-                            : isFree
-                              ? "bg-slate-100 text-slate-700"
-                              : "bg-emerald-50 text-emerald-700"
-                        }`}
-                      >
-                        {v.effectiveStatus}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            isExpired
+                              ? "bg-rose-50 text-rose-700"
+                              : isFree
+                                ? "bg-slate-100 text-slate-700"
+                                : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {v.effectiveStatus}
+                        </span>
+                        {!isExpired &&
+                          typeof v.daysRemaining === "number" &&
+                          v.daysRemaining > 0 && (
+                            <span className="text-[11px] font-medium text-slate-500">
+                              {v.daysRemaining}d left
+                            </span>
+                          )}
+                      </div>
                     </td>
 
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => onOpenSubscribe(v)}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-semibold transition ${
-                          v.canSubscribe
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-semibold transition ${
+                          isFree
                             ? "bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-xs shadow-sky-400/30 hover:brightness-105"
-                            : "border border-sky-200 bg-white text-sky-700 hover:bg-sky-50"
+                            : isExpired
+                              ? "bg-amber-500 text-white shadow-xs hover:bg-amber-600"
+                              : "border border-sky-200 bg-white text-sky-700 hover:bg-sky-50"
                         }`}
                       >
                         <Crown className="h-3.5 w-3.5" />
-                        <span>{v.canSubscribe ? "Subscribe" : "Renew"}</span>
+                        <span>
+                          {isFree
+                            ? "Subscribe"
+                            : isExpired
+                              ? "Renew"
+                              : "Extend / Change"}
+                        </span>
                       </button>
                     </td>
                   </tr>

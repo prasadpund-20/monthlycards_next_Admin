@@ -8,20 +8,26 @@ import {
   Users,
 } from "lucide-react";
 
-interface PeriodSummaryCardProps {
-  windowDays: string;
+export interface PeriodSummaryData {
+  vendorsNew: number;
+  customersNew: number;
+  ordersCombined: number;
+  activeVendors: number;
+  dormantVendors: number;
+  activeCustomers: number;
+  revenue: number;
+  subscriptions: number;
 }
 
-export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
-  const periodBadge =
-    windowDays === "1"
-      ? "Today"
-      : windowDays === "7"
-        ? "Last 7 Days"
-        : windowDays === "90"
-          ? "Last 90 Days"
-          : "Last 30 Days";
+interface PeriodSummaryCardProps {
+  data: PeriodSummaryData;
+  periodBadge: string;
+}
 
+export function PeriodSummaryCard({
+  data,
+  periodBadge,
+}: PeriodSummaryCardProps) {
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(14,165,233,0.18)]">
       <div className="mb-3 flex items-center justify-between">
@@ -44,7 +50,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
               New Vendors
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              312
+              {data.vendorsNew.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -56,7 +62,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
               New Customers
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              11,840
+              {data.customersNew.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -66,7 +72,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
           <div>
             <p className="text-[11px] font-medium text-slate-500">Orders</p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              42,650
+              {data.ordersCombined.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -78,7 +84,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
               Active Vendors
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              3,206
+              {data.activeVendors.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -88,7 +94,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
           <div>
             <p className="text-[11px] font-medium text-slate-500">Dormant</p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              1,686
+              {data.dormantVendors.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -100,7 +106,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
               Active Cust.
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              79,540
+              {data.activeCustomers.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -113,7 +119,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
             Revenue
           </span>
           <span className="text-[17px] font-medium tracking-tight text-black">
-            ₹56,42,000
+            ₹{data.revenue.toLocaleString("en-IN")}
           </span>
         </div>
 
@@ -123,7 +129,7 @@ export function PeriodSummaryCard({ windowDays }: PeriodSummaryCardProps) {
             Subs
           </span>
           <span className="text-[17px] font-medium tracking-tight text-black">
-            1,240
+            {data.subscriptions.toLocaleString("en-IN")}
           </span>
         </div>
       </div>

@@ -1,16 +1,13 @@
 import React from "react";
 import { MapPin } from "lucide-react";
 
-const TOP_CITIES = [
-  { city: "Mumbai", count: 3658 },
-  { city: "Delhi", count: 2742 },
-  { city: "Bangalore", count: 2215 },
-  { city: "Hyderabad", count: 1865 },
-  { city: "Chennai", count: 1460 },
-];
+export interface TopCityItem {
+  city: string;
+  vendorsCount: number;
+}
 
-export function TopCitiesCard() {
-  const maxCount = Math.max(...TOP_CITIES.map((c) => c.count), 1);
+export function TopCitiesCard({ items }: { items: TopCityItem[] }) {
+  const maxCount = Math.max(...items.map((c) => c.vendorsCount), 1);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-[0_8px_24px_-12px_rgba(14,165,233,0.18)]">
@@ -22,8 +19,8 @@ export function TopCitiesCard() {
       </div>
 
       <div className="space-y-3 p-4">
-        {TOP_CITIES.map((item, index) => {
-          const widthPct = Math.round((item.count / maxCount) * 100);
+        {items.slice(0, 5).map((item, index) => {
+          const widthPct = Math.round((item.vendorsCount / maxCount) * 100);
           return (
             <div
               key={item.city}
@@ -42,7 +39,7 @@ export function TopCitiesCard() {
               </div>
 
               <span className="text-right text-[13px] font-semibold text-black">
-                {item.count.toLocaleString("en-IN")}
+                {item.vendorsCount.toLocaleString("en-IN")}
               </span>
             </div>
           );

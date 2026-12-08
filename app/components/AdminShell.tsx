@@ -3,13 +3,16 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { getAdminToken } from "@/lib/api/client";
 import {
   Activity,
   BarChart3,
   Bell,
   ChevronDown,
+  Crown,
   Droplets,
   Home,
+  Layers,
   Link2,
   LogOut,
   Menu,
@@ -44,6 +47,18 @@ const NAV_ITEMS: NavItem[] = [
     label: "Subscribe Vendor",
     href: "/subscribe-vendor",
     icon: UserPlus,
+  },
+  {
+    type: "link",
+    label: "Subscriptions",
+    href: "/subscriptions",
+    icon: Crown,
+  },
+  {
+    type: "link",
+    label: "Plans",
+    href: "/plans",
+    icon: Layers,
   },
   {
     type: "group",
@@ -90,6 +105,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    if (pathname !== "/login" && !getAdminToken()) {
+      router.replace("/login");
+    }
+  }, [pathname, router]);
+
+  useEffect(() => {
     const next: Record<string, boolean> = {};
     for (const item of NAV_ITEMS) {
       if (item.type === "group") {
@@ -123,7 +144,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         if (item.type === "link") {
           const Icon = item.icon;
           const active = isPathActive(pathname, item.href);
-          return (
+          if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  return (
             <Link
               key={item.href}
               href={item.href}
@@ -142,7 +167,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           isPathActive(pathname, child.href),
         );
 
-        return (
+        if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  return (
           <div key={item.label} className="space-y-1">
             <button
               type="button"
@@ -171,7 +200,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div className="ml-4 space-y-0.5 border-l border-sky-200/80 pl-3">
                 {item.children.map((child) => {
                   const active = isPathActive(pathname, child.href);
-                  return (
+                  if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  return (
                     <Link
                       key={child.href}
                       href={child.href}
@@ -245,6 +278,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
 
   return (
     <div className="flex min-h-screen w-full overflow-hidden bg-white">

@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
-import { API_ENDPOINTS, buildApiUrl } from "@/lib/api/endpoints";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { apiFetch, clearAdminSession } from "@/lib/api/client";
 import { PageHeader } from "../components/PageHeader";
 import { LinkAnalyticsSummary } from "../components/link-analytics/LinkAnalyticsSummary";
 import {
@@ -11,56 +13,81 @@ import {
   LinkAnalyticsTable,
 } from "../components/link-analytics/LinkAnalyticsTable";
 
-const FALLBACK_FEATURES: FeatureTotalItem[] = [
-  { name: "Cards", visits: 8789475 },
-  { name: "Backdated Payment", visits: 3175361 },
-  { name: "Backdated Entry", visits: 102416 },
-  { name: "Add Customer", visits: 68294 },
-  { name: "Add Customer Product", visits: 52577 },
-  { name: "Add Todays Payment", visits: 9978 },
-  { name: "Add Product", visits: 6042 },
-  { name: "Delete Customer Product", visits: 3681 },
-  { name: "Add Route", visits: 2382 },
-  { name: "Add Driver", visits: 1353 },
-];
-
-const FALLBACK_ITEMS: LinkAnalyticsItem[] = [
-  { id: 1, name: "Cards", count: 18420, vendorId: 5109, driverId: null, vendorName: "Aqua Pure Supply" },
-  { id: 2, name: "Backdated Payment", count: 6420, vendorId: 5109, driverId: null, vendorName: "Aqua Pure Supply" },
-  { id: 3, name: "Add Customer", count: 1420, vendorId: 4821, driverId: 112, vendorName: "Himalaya Water" },
-  { id: 4, name: "Add Product", count: 890, vendorId: 4930, driverId: null, vendorName: "Blue Drop Jars" },
-  { id: 5, name: "Add Driver", count: 310, vendorId: 4712, driverId: null, vendorName: "City Springs" },
-];
-
 export default function LinkAnalyticsPage() {
-  const [items, setItems] = useState<LinkAnalyticsItem[]>(FALLBACK_ITEMS);
-  const [featureTotals, setFeatureTotals] =
-    useState<FeatureTotalItem[]>(FALLBACK_FEATURES);
-  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const [items, setItems] = useState<LinkAnalyticsItem[]>([]);
+  const [featureTotals, setFeatureTotals] = useState<FeatureTotalItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadAnalytics = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(
-        buildApiUrl(API_ENDPOINTS.analytics.links, { limit: 100 }),
-        { credentials: "include" },
-      );
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json?.success && json.data) {
-        setItems(json.data.items ?? []);
-        setFeatureTotals(json.data.featureTotals ?? []);
-      }
-    } catch {
-      // Keep preview data when backend is offline or unauthenticated.
-    } finally {
-      setLoading(false);
-    }
-  };
+    const fetchAnalyticsResult = useCallback(async (): Promise<
+      | { status: "unauthorized" }
+      | { status: "error"; error: string }
+      | { status: "ok"; items: LinkAnalyticsItem[]; featureTotals: FeatureTotalItem[] }
+    > => {
+      try {
+          const res = await apiFetch(API_ENDPOINTS.analytics.links, {
+            params: { limit: 100 },
+          });
+          if (res.status === 401) return { status: "unauthorized" };
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json?.success || !json.data) {
+            return {
+              status: "error",
+              error:
+                (json?.error?.message as string) ||
+                "Failed to load link analytics.",
+            };
+          }
+          return {
+            status: "ok",
+            items: Array.isArray(json.data.items)
+              ? (json.data.items as LinkAnalyticsItem[])
+              : [],
+            featureTotals: Array.isArray(json.data.featureTotals)
+              ? (json.data.featureTotals as FeatureTotalItem[])
+              : [],
+          };
+        } catch {
+          return { status: "error", error: "Unable to reach server." };
+        }
+    }, []);
 
-  useEffect(() => {
-    void loadAnalytics();
-  }, []);
+    const applyAnalyticsResult = useCallback(
+      (result: Awaited<ReturnType<typeof fetchAnalyticsResult>>) => {
+        if (result.status === "unauthorized") {
+          clearAdminSession();
+          router.replace("/login");
+          return;
+        }
+        if (result.status === "error") {
+          setError(result.error);
+        } else {
+          setError(null);
+          setItems(result.items);
+          setFeatureTotals(result.featureTotals);
+        }
+        setLoading(false);
+      },
+      [router],
+    );
+
+    const loadAnalytics = useCallback(async () => {
+      setLoading(true);
+      setError(null);
+      const result = await fetchAnalyticsResult();
+      applyAnalyticsResult(result);
+    }, [fetchAnalyticsResult, applyAnalyticsResult]);
+
+    useEffect(() => {
+    let cancelled = false;
+    void fetchAnalyticsResult().then((result) => {
+      if (!cancelled) applyAnalyticsResult(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAnalyticsResult, applyAnalyticsResult]);
 
   const totalVisits = featureTotals.reduce((acc, f) => acc + f.visits, 0);
   const topFeature = featureTotals[0];
@@ -83,6 +110,12 @@ export default function LinkAnalyticsPage() {
           <span>Refresh</span>
         </button>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
 
       <LinkAnalyticsSummary
         totalVisits={totalVisits}

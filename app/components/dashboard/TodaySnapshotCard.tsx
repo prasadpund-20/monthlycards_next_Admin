@@ -8,7 +8,17 @@ import {
   Users,
 } from "lucide-react";
 
-export function TodaySnapshotCard() {
+export interface TodaySnapshotData {
+  vendors: number;
+  customers: number;
+  activeVendors: number;
+  activeCustomers: number;
+  ordersCombined: number;
+  revenue: number;
+  subscriptions: number;
+}
+
+export function TodaySnapshotCard({ data }: { data: TodaySnapshotData }) {
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_24px_-12px_rgba(14,165,233,0.18)]">
       <div className="mb-3 flex items-center justify-between">
@@ -31,7 +41,7 @@ export function TodaySnapshotCard() {
               New Vendors
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              24
+              {data.vendors.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -43,7 +53,7 @@ export function TodaySnapshotCard() {
               New Customers
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              428
+              {data.customers.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -53,7 +63,7 @@ export function TodaySnapshotCard() {
           <div>
             <p className="text-[11px] font-medium text-slate-500">Orders</p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              1,482
+              {data.ordersCombined.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -65,7 +75,7 @@ export function TodaySnapshotCard() {
               Active Vendors
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              2,981
+              {data.activeVendors.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -77,7 +87,7 @@ export function TodaySnapshotCard() {
               Active Cust.
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              76,340
+              {data.activeCustomers.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -89,7 +99,7 @@ export function TodaySnapshotCard() {
               Subscriptions
             </p>
             <p className="mt-0.5 text-[18px] font-medium leading-tight tracking-tight text-black">
-              56
+              {data.subscriptions.toLocaleString("en-IN")}
             </p>
           </div>
         </div>
@@ -101,7 +111,7 @@ export function TodaySnapshotCard() {
           Subscription Revenue
         </span>
         <span className="text-[18px] font-medium tracking-tight text-black">
-          ₹4,26,000
+          ₹{data.revenue.toLocaleString("en-IN")}
         </span>
       </div>
     </div>

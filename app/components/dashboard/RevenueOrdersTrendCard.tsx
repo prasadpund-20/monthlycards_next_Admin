@@ -3,40 +3,75 @@
 import React, { useState } from "react";
 import { ChevronDown, TrendingUp } from "lucide-react";
 
-interface TrendPoint {
-  month: string;
-  revenueLakhs: number; // 0..100 (₹1.00 Cr = 100L)
-  ordersViaVendorK: number; // 0..75K
-  ordersViaCustomerK: number; // 0..75K
+export interface DashboardSeriesPoint {
+  key: string; // YYYY-MM
+  revenue: number;
+  ordersViaVendor: number;
+  ordersViaCustomer: number;
+  ordersTotal: number;
 }
 
-const TREND_DATA: TrendPoint[] = [
-  { month: "Jan '24", revenueLakhs: 49, ordersViaVendorK: 15, ordersViaCustomerK: 11 },
-  { month: "Feb '24", revenueLakhs: 59, ordersViaVendorK: 17, ordersViaCustomerK: 12 },
-  { month: "Mar '24", revenueLakhs: 67, ordersViaVendorK: 19, ordersViaCustomerK: 13 },
-  { month: "Apr '24", revenueLakhs: 62, ordersViaVendorK: 18, ordersViaCustomerK: 13 },
-  { month: "May '24", revenueLakhs: 65, ordersViaVendorK: 19, ordersViaCustomerK: 14 },
-  { month: "Jun '24", revenueLakhs: 73, ordersViaVendorK: 20, ordersViaCustomerK: 15 },
-  { month: "Jul '24", revenueLakhs: 74, ordersViaVendorK: 20, ordersViaCustomerK: 15 },
-  { month: "Aug '24", revenueLakhs: 69, ordersViaVendorK: 19, ordersViaCustomerK: 14 },
-  { month: "Sep '24", revenueLakhs: 72, ordersViaVendorK: 19, ordersViaCustomerK: 14 },
-  { month: "Oct '24", revenueLakhs: 73, ordersViaVendorK: 19, ordersViaCustomerK: 14 },
-  { month: "Nov '24", revenueLakhs: 79, ordersViaVendorK: 20, ordersViaCustomerK: 15 },
-  { month: "Dec '24", revenueLakhs: 83, ordersViaVendorK: 21, ordersViaCustomerK: 16 },
-];
+function formatMonthLabel(ym: string): string {
+  const [yStr, mStr] = ym.split("-");
+  const m = Number(mStr);
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  const label = months[m - 1] ?? ym;
+  return `${label} '${(yStr || "").slice(-2)}`;
+}
 
-const LEFT_TICKS = ["₹1.00 Cr", "₹80 L", "₹60 L", "₹40 L", "₹20 L", "₹0"];
-const RIGHT_TICKS = ["75K", "60K", "45K", "30K", "15K", "0"];
+function formatShortRupee(val: number): string {
+  if (val >= 10000000) return `₹${(val / 10000000).toFixed(2)} Cr`;
+  if (val >= 100000) return `₹${(val / 100000).toFixed(0)} L`;
+  if (val >= 1000) return `₹${(val / 1000).toFixed(0)}K`;
+  return `₹${Math.round(val)}`;
+}
 
-export function RevenueOrdersTrendCard() {
+function formatShortCount(val: number): string {
+  if (val >= 1000) return `${(val / 1000).toFixed(0)}K`;
+  return `${Math.round(val)}`;
+}
+
+export function RevenueOrdersTrendCard({
+  series,
+}: {
+  series: DashboardSeriesPoint[];
+}) {
   const [range, setRange] = useState("12m");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const visibleData = range === "6m" ? TREND_DATA.slice(6) : TREND_DATA;
+  const visibleData =
+    range === "6m" && series.length > 6 ? series.slice(-6) : series;
+
+  const maxRevenue = Math.max(...visibleData.map((d) => d.revenue), 1);
+  const maxOrders = Math.max(
+    ...visibleData.map((d) =>
+      Math.max(d.ordersViaVendor, d.ordersViaCustomer),
+    ),
+    1,
+  );
+
+  const leftTicks = [1, 0.8, 0.6, 0.4, 0.2, 0].map((f) =>
+    formatShortRupee(maxRevenue * f),
+  );
+  const rightTicks = [1, 0.8, 0.6, 0.4, 0.2, 0].map((f) =>
+    formatShortCount(maxOrders * f),
+  );
 
   return (
     <section className="rounded-2xl border border-sky-100 bg-white p-5 shadow-[0_8px_24px_-12px_rgba(14,165,233,0.18)]">
-      {/* Header + Range Select */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-sky-600" />
@@ -59,7 +94,6 @@ export function RevenueOrdersTrendCard() {
         </div>
       </div>
 
-      {/* Legend */}
       <div className="mb-5 flex flex-wrap items-center gap-5 text-[12px] font-medium text-slate-600">
         <span className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-xs bg-sky-500" />
@@ -75,25 +109,21 @@ export function RevenueOrdersTrendCard() {
         </span>
       </div>
 
-      {/* Chart Area */}
       <div className="flex items-stretch gap-3">
-        {/* Left Y-Axis */}
         <div className="flex h-52 flex-col justify-between pb-6 text-right text-[11px] font-medium text-slate-500">
-          {LEFT_TICKS.map((tick) => (
-            <span key={tick}>{tick}</span>
+          {leftTicks.map((tick, idx) => (
+            <span key={idx}>{tick}</span>
           ))}
         </div>
 
-        {/* Plot Grid & Bars */}
         <div className="relative flex-1 overflow-x-auto">
           <div className="relative flex h-52 min-w-[540px] flex-col justify-end pb-6">
-            {/* Horizontal Grid Lines */}
             <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between">
-              {LEFT_TICKS.map((tick, i) => (
+              {leftTicks.map((_, i) => (
                 <div
-                  key={tick}
+                  key={i}
                   className={`w-full border-t ${
-                    i === LEFT_TICKS.length - 1
+                    i === leftTicks.length - 1
                       ? "border-slate-200"
                       : "border-dashed border-sky-100"
                   }`}
@@ -101,54 +131,50 @@ export function RevenueOrdersTrendCard() {
               ))}
             </div>
 
-            {/* Grouped Bars */}
             <div className="relative z-10 grid h-full grid-flow-col auto-cols-fr items-end gap-2 px-2">
               {visibleData.map((point, idx) => {
-                const revPct = Math.min(100, (point.revenueLakhs / 100) * 100);
+                const revPct = Math.min(100, (point.revenue / maxRevenue) * 100);
                 const vendorPct = Math.min(
                   100,
-                  (point.ordersViaVendorK / 75) * 100,
+                  (point.ordersViaVendor / maxOrders) * 100,
                 );
                 const custPct = Math.min(
                   100,
-                  (point.ordersViaCustomerK / 75) * 100,
+                  (point.ordersViaCustomer / maxOrders) * 100,
                 );
+                const label = formatMonthLabel(point.key);
 
                 return (
                   <div
-                    key={point.month}
+                    key={point.key}
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     className="group relative flex h-full flex-col items-center justify-end"
                   >
-                    {/* Tooltip */}
                     {hoveredIdx === idx && (
-                      <div className="pointer-events-none absolute -top-2 z-20 w-40 -translate-y-full rounded-xl border border-sky-100 bg-slate-900/95 p-2.5 text-[11px] text-white shadow-lg">
-                        <p className="mb-1 font-bold text-sky-300">
-                          {point.month}
-                        </p>
+                      <div className="pointer-events-none absolute -top-2 z-20 w-44 -translate-y-full rounded-xl border border-sky-100 bg-slate-900/95 p-2.5 text-[11px] text-white shadow-lg">
+                        <p className="mb-1 font-bold text-sky-300">{label}</p>
                         <p className="flex justify-between">
                           <span>Revenue:</span>
                           <span className="font-semibold">
-                            ₹{point.revenueLakhs} L
+                            ₹{point.revenue.toLocaleString("en-IN")}
                           </span>
                         </p>
                         <p className="flex justify-between">
                           <span>Via Vendor:</span>
                           <span className="font-semibold">
-                            {point.ordersViaVendorK}K
+                            {point.ordersViaVendor.toLocaleString("en-IN")}
                           </span>
                         </p>
                         <p className="flex justify-between">
                           <span>Via Cust.:</span>
                           <span className="font-semibold">
-                            {point.ordersViaCustomerK}K
+                            {point.ordersViaCustomer.toLocaleString("en-IN")}
                           </span>
                         </p>
                       </div>
                     )}
 
-                    {/* 3 Bars */}
                     <div className="flex h-full w-full items-end justify-center gap-1 px-1">
                       <div
                         style={{ height: `${revPct}%` }}
@@ -164,9 +190,8 @@ export function RevenueOrdersTrendCard() {
                       />
                     </div>
 
-                    {/* X-Axis Month Label */}
                     <span className="absolute -bottom-6 whitespace-nowrap text-[11px] font-medium text-slate-500">
-                      {point.month}
+                      {label}
                     </span>
                   </div>
                 );
@@ -175,10 +200,9 @@ export function RevenueOrdersTrendCard() {
           </div>
         </div>
 
-        {/* Right Y-Axis */}
         <div className="flex h-52 flex-col justify-between pb-6 text-left text-[11px] font-medium text-slate-500">
-          {RIGHT_TICKS.map((tick) => (
-            <span key={tick}>{tick}</span>
+          {rightTicks.map((tick, idx) => (
+            <span key={idx}>{tick}</span>
           ))}
         </div>
       </div>
