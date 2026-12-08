@@ -9,22 +9,13 @@ import {
 } from "../../components/activities/CountryListTable";
 import { VendorSummaryStrip } from "../../components/vendor/VendorSummaryStrip";
 
-const FALLBACK_COUNTRIES: CountryStatRow[] = [
-  { code: "IN", countryName: "India", states: 41, cities: 5741, vendors: 3506, customers: 32038, totalOrders: 47057, revenue: 2353617987 },
-  { code: "PH", countryName: "Philippines", states: 23, cities: 33, vendors: 95, customers: 315, totalOrders: 46, revenue: 23831 },
-  { code: "BD", countryName: "Bangladesh", states: 65, cities: 142, vendors: 31, customers: 311, totalOrders: 29, revenue: 96160 },
-  { code: "AE", countryName: "United Arab Emirates", states: 9, cities: 8, vendors: 25, customers: 814, totalOrders: 515, revenue: 691686 },
-  { code: "KE", countryName: "Kenya", states: 8, cities: 55, vendors: 15, customers: 26, totalOrders: 32, revenue: 17349 },
-  { code: "NP", countryName: "Nepal", states: 14, cities: 66, vendors: 15, customers: 19, totalOrders: 9, revenue: 2360 },
-];
-
 export default function CountryListPage() {
-  const [items, setItems] = useState<CountryStatRow[]>(FALLBACK_COUNTRIES);
+  const [items, setItems] = useState<CountryStatRow[]>([]);
   const [summary, setSummary] = useState({
-    vendors: 4105,
-    customers: 49730,
-    activeToday: 9,
-    revenueToday: 9518,
+    vendors: 0,
+    customers: 0,
+    activeToday: 0,
+    revenueToday: 0,
   });
   const [loading, setLoading] = useState(false);
 

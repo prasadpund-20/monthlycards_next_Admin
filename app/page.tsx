@@ -35,90 +35,51 @@ import {
 } from "./components/dashboard/TodaySnapshotCard";
 import { TopCitiesCard, TopCityItem } from "./components/dashboard/TopCitiesCard";
 import {
+  VendorMixFilterState,
   VendorPlanMixCard,
   VendorPlanMixData,
 } from "./components/dashboard/VendorPlanMixCard";
 
-const FALLBACK_LIFETIME: LifetimeKpisData = {
-  vendors: 4105,
-  customers: 49731,
-  ordersViaVendor: 1228262,
-  ordersViaCustomer: 48845,
-  ordersCombined: 1277107,
-  revenue: 84276540,
-  subscriptions: 4603,
+const EMPTY_LIFETIME: LifetimeKpisData = {
+  vendors: 0,
+  customers: 0,
+  ordersViaVendor: 0,
+  ordersViaCustomer: 0,
+  ordersCombined: 0,
+  revenue: 0,
+  subscriptions: 0,
   appDownloads: 0,
-  openHelpQueries: 1,
+  openHelpQueries: 0,
 };
 
-const FALLBACK_TODAY: TodaySnapshotData = {
-  vendors: 24,
-  customers: 428,
-  activeVendors: 2981,
-  activeCustomers: 76340,
-  ordersCombined: 1482,
-  revenue: 426000,
-  subscriptions: 56,
+const EMPTY_TODAY: TodaySnapshotData = {
+  vendors: 0,
+  customers: 0,
+  activeVendors: 0,
+  activeCustomers: 0,
+  ordersCombined: 0,
+  revenue: 0,
+  subscriptions: 0,
 };
 
-const FALLBACK_PERIOD: PeriodSummaryData = {
-  vendorsNew: 312,
-  customersNew: 11840,
-  ordersCombined: 42650,
-  activeVendors: 3206,
-  dormantVendors: 1686,
-  activeCustomers: 79540,
-  revenue: 5642000,
-  subscriptions: 1240,
+const EMPTY_PERIOD: PeriodSummaryData = {
+  vendorsNew: 0,
+  customersNew: 0,
+  ordersCombined: 0,
+  activeVendors: 0,
+  dormantVendors: 0,
+  activeCustomers: 0,
+  revenue: 0,
+  subscriptions: 0,
 };
 
-const FALLBACK_MIX: VendorPlanMixData = {
-  totalVendors: 4105,
-  free: 3046,
-  activePaid: 782,
-  expiredPaid: 277,
-  paidConversionPct: 19.0,
+const EMPTY_MIX: VendorPlanMixData = {
+  totalVendors: 0,
+  free: 0,
+  activePaid: 0,
+  expiredPaid: 0,
+  paidConversionPct: 0,
 };
-
-const FALLBACK_SERIES: DashboardSeriesPoint[] = [
-  { key: "2026-01", revenue: 4900000, ordersViaVendor: 15000, ordersViaCustomer: 11000, ordersTotal: 26000 },
-  { key: "2026-02", revenue: 5900000, ordersViaVendor: 17000, ordersViaCustomer: 12000, ordersTotal: 29000 },
-  { key: "2026-03", revenue: 6700000, ordersViaVendor: 19000, ordersViaCustomer: 13000, ordersTotal: 32000 },
-  { key: "2026-04", revenue: 6200000, ordersViaVendor: 18000, ordersViaCustomer: 13000, ordersTotal: 31000 },
-  { key: "2026-05", revenue: 6500000, ordersViaVendor: 19000, ordersViaCustomer: 14000, ordersTotal: 33000 },
-  { key: "2026-06", revenue: 7300000, ordersViaVendor: 20000, ordersViaCustomer: 15000, ordersTotal: 35000 },
-  { key: "2026-07", revenue: 7400000, ordersViaVendor: 20000, ordersViaCustomer: 15000, ordersTotal: 35000 },
-  { key: "2026-08", revenue: 6900000, ordersViaVendor: 19000, ordersViaCustomer: 14000, ordersTotal: 33000 },
-  { key: "2026-09", revenue: 7200000, ordersViaVendor: 19000, ordersViaCustomer: 14000, ordersTotal: 33000 },
-  { key: "2026-10", revenue: 7300000, ordersViaVendor: 19000, ordersViaCustomer: 14000, ordersTotal: 33000 },
-  { key: "2026-11", revenue: 7900000, ordersViaVendor: 20000, ordersViaCustomer: 15000, ordersTotal: 35000 },
-  { key: "2026-12", revenue: 8300000, ordersViaVendor: 21000, ordersViaCustomer: 16000, ordersTotal: 37000 },
-];
-
-const FALLBACK_DOWNLOADS: DownloadLeadItem[] = [
-  { id: 1, deviceModel: "Motorola Edge 30", platform: "Android", city: "Mumbai", source: "Play Store", installedAt: "10m ago", loggedIn: true, vendorName: "Aqua Pure Supply", mobile: "+91 98201 44510" },
-  { id: 2, deviceModel: "Redmi Note 13", platform: "Android", city: "Pune", source: "Organic", installedAt: "28m ago", loggedIn: false },
-  { id: 3, deviceModel: "iPhone 14", platform: "iOS", city: "Delhi", source: "App Store", installedAt: "1h ago", loggedIn: true, vendorName: "Himalaya Water", mobile: "+91 98112 77890" },
-];
-
-const FALLBACK_EXPIRING: ExpiringVendorItem[] = [
-  { vendorId: 5042, name: "Aqua Pure Supply", plan: "Pro", expiresIn: "Expires in 2 days" },
-  { vendorId: 5041, name: "Himalaya Water", plan: "Pro", expiresIn: "Expires in 3 days" },
-  { vendorId: 5040, name: "Blue Drop Jars", plan: "Pro", expiresIn: "Expires in 4 days" },
-];
-
-const FALLBACK_PLAN_REV: PlanRevenueItem[] = [
-  { plan: "Pro", count: 1420, revenue: 65245320 },
-  { plan: "Supreme", count: 310, revenue: 14532120 },
-];
-
-const FALLBACK_CITIES: TopCityItem[] = [
-  { city: "Mumbai", vendorsCount: 365 },
-  { city: "Delhi", vendorsCount: 274 },
-  { city: "Pune", vendorsCount: 221 },
-  { city: "Hyderabad", vendorsCount: 186 },
-  { city: "Chennai", vendorsCount: 146 },
-];
 
 export default function HomePage() {
   const router = useRouter();
@@ -129,20 +90,29 @@ export default function HomePage() {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [periodLabel, setPeriodLabel] = useState("Last 30 Days");
 
-  const [lifetime, setLifetime] = useState<LifetimeKpisData>(FALLBACK_LIFETIME);
-  const [today, setToday] = useState<TodaySnapshotData>(FALLBACK_TODAY);
-  const [period, setPeriod] = useState<PeriodSummaryData>(FALLBACK_PERIOD);
-  const [vendorMix, setVendorMix] = useState<VendorPlanMixData>(FALLBACK_MIX);
-  const [series, setSeries] = useState<DashboardSeriesPoint[]>(FALLBACK_SERIES);
-  const [downloads, setDownloads] = useState<DownloadLeadItem[]>(FALLBACK_DOWNLOADS);
-  const [expiring, setExpiring] = useState<ExpiringVendorItem[]>(FALLBACK_EXPIRING);
-  const [planRevenue, setPlanRevenue] = useState<PlanRevenueItem[]>(FALLBACK_PLAN_REV);
-  const [totalPlanRevenue, setTotalPlanRevenue] = useState(79777440);
-  const [topCities, setTopCities] = useState<TopCityItem[]>(FALLBACK_CITIES);
+  const [lifetime, setLifetime] = useState<LifetimeKpisData>(EMPTY_LIFETIME);
+  const [today, setToday] = useState<TodaySnapshotData>(EMPTY_TODAY);
+  const [period, setPeriod] = useState<PeriodSummaryData>(EMPTY_PERIOD);
+  const [vendorMix, setVendorMix] = useState<VendorPlanMixData>(EMPTY_MIX);
+  const [series, setSeries] = useState<DashboardSeriesPoint[]>([]);
+  const [downloads, setDownloads] = useState<DownloadLeadItem[]>([]);
+  const [expiring, setExpiring] = useState<ExpiringVendorItem[]>([]);
+  const [planRevenue, setPlanRevenue] = useState<PlanRevenueItem[]>([]);
+  const [totalPlanRevenue, setTotalPlanRevenue] = useState(0);
+  const [topCities, setTopCities] = useState<TopCityItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [mixFilter, setMixFilter] = useState<VendorMixFilterState>({
+    period: "all",
+    plan: "all",
+    from: "",
+    to: "",
+  });
+  const [mixLoading, setMixLoading] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [dashRes, revRes, cohortRes, dlRes] = await Promise.all([
         apiFetch(API_ENDPOINTS.dashboard.overview, {
@@ -153,7 +123,14 @@ export default function HomePage() {
             month: periodType === "month" ? month : undefined,
           },
         }),
-        apiFetch(API_ENDPOINTS.analytics.revenue),
+        apiFetch(API_ENDPOINTS.analytics.revenue, {
+          params: {
+            mixPeriod: mixFilter.period,
+            mixPlan: mixFilter.plan,
+            mixFrom: mixFilter.period === "custom" ? mixFilter.from : undefined,
+            mixTo: mixFilter.period === "custom" ? mixFilter.to : undefined,
+          },
+        }),
         apiFetch(API_ENDPOINTS.marketing.cohorts, {
           params: {
             cohort: "expiring_soon",
@@ -176,7 +153,10 @@ export default function HomePage() {
         return;
       }
 
-      if (dashRes.ok) {
+      if (!dashRes.ok) {
+        const errBody = await dashRes.json().catch(() => null);
+        setLoadError(errBody?.error?.message || `Dashboard API failed (${dashRes.status})`);
+      } else {
         const j = await dashRes.json();
         if (j?.success && j.data) {
           if (j.data.meta?.periodLabel) setPeriodLabel(j.data.meta.periodLabel);
@@ -246,8 +226,8 @@ export default function HomePage() {
           );
         }
       }
-    } catch {
-      // Keep fallback preview data when offline or unauthenticated.
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load dashboard data");
     } finally {
       setLoading(false);
     }
@@ -256,6 +236,38 @@ export default function HomePage() {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  const handleMixFilterChange = useCallback(
+    async (next: VendorMixFilterState) => {
+      setMixFilter(next);
+      if (next.period === "custom" && (!next.from || !next.to)) return;
+      setMixLoading(true);
+      try {
+        const revRes = await apiFetch(API_ENDPOINTS.analytics.revenue, {
+          params: {
+            mixPeriod: next.period,
+            mixPlan: next.plan,
+            mixFrom: next.period === "custom" ? next.from : undefined,
+            mixTo: next.period === "custom" ? next.to : undefined,
+          },
+        });
+        if (revRes.status === 401) {
+          clearAdminSession();
+          router.replace("/login");
+          return;
+        }
+        if (revRes.ok) {
+          const r = await revRes.json();
+          if (r?.success && r.data?.vendorMix) {
+            setVendorMix(r.data.vendorMix);
+          }
+        }
+      } finally {
+        setMixLoading(false);
+      }
+    },
+    [router],
+  );
 
   const periodBadge =
     periodType === "rolling"
@@ -282,12 +294,30 @@ export default function HomePage() {
         onRefresh={() => void loadDashboard()}
       />
 
+      {loadError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            className="rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <LifetimeKpisCard data={lifetime} />
 
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <TodaySnapshotCard data={today} />
         <PeriodSummaryCard data={period} periodBadge={periodBadge} />
-        <VendorPlanMixCard data={vendorMix} />
+        <VendorPlanMixCard
+          data={vendorMix}
+          filter={mixFilter}
+          onFilterChange={(next) => void handleMixFilterChange(next)}
+          loading={mixLoading}
+        />
       </section>
 
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">

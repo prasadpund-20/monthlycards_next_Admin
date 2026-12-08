@@ -56,7 +56,7 @@ export function LifetimeKpisCard({ data }: { data: LifetimeKpisData }) {
       iconColor: "text-violet-600",
     },
     {
-      label: "Revenue",
+      label: "Revenue (Via Subscriptions)",
       value: `₹ ${data.revenue.toLocaleString("en-IN")}`,
       icon: IndianRupee,
       iconColor: "text-green-600",

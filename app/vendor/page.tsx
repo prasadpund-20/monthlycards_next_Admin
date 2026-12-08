@@ -9,81 +9,14 @@ import { GeoOption, VendorFiltersBar } from "../components/vendor/VendorFiltersB
 import { VendorSummaryStrip } from "../components/vendor/VendorSummaryStrip";
 import { AdminVendorRow, VendorTable } from "../components/vendor/VendorTable";
 
-const FALLBACK_VENDORS: AdminVendorRow[] = [
-  {
-    vendorId: 5109,
-    name: "Prasan New",
-    email: "prasad.pund@creatoactive.com",
-    contact: "+919130314834",
-    cityName: "Pune",
-    countryName: "India",
-    joinDate: "2026-12-04",
-    endDate: "2027-12-04",
-    subscriptionType: "Pro",
-    effectiveStatus: "Pro",
-    status: "active",
-    customerCount: 12,
-    driverCount: 1,
-    cleanCollectionRevenue: 4520,
-  },
-  {
-    vendorId: 5042,
-    name: "Water King",
-    email: "anjumbegam8218@gmail.com",
-    contact: "+917417125230",
-    cityName: "Delhi",
-    countryName: "India",
-    joinDate: "2026-12-04",
-    endDate: "2026-12-24",
-    subscriptionType: "Free",
-    effectiveStatus: "Free",
-    status: "active",
-    customerCount: 0,
-    driverCount: 0,
-    cleanCollectionRevenue: 0,
-  },
-  {
-    vendorId: 5040,
-    name: "Atlas Water",
-    email: "sohadshaikh248@gmail.com",
-    contact: "+917383347316",
-    cityName: "Mumbai",
-    countryName: "India",
-    joinDate: "2026-12-03",
-    endDate: "2026-12-23",
-    subscriptionType: "Free",
-    effectiveStatus: "Free",
-    status: "active",
-    customerCount: 1,
-    driverCount: 0,
-    cleanCollectionRevenue: 750,
-  },
-  {
-    vendorId: 5037,
-    name: "Sathya Water Supply",
-    email: "reswaran210@gmail.com",
-    contact: "+919344689205",
-    cityName: "Chennai",
-    countryName: "India",
-    joinDate: "2026-12-01",
-    endDate: "2026-11-28",
-    subscriptionType: "Pro",
-    effectiveStatus: "Expired",
-    status: "suspend",
-    customerCount: 1,
-    driverCount: 0,
-    cleanCollectionRevenue: 180,
-  },
-];
-
 export default function VendorPage() {
-  const [vendors, setVendors] = useState<AdminVendorRow[]>(FALLBACK_VENDORS);
-  const [total, setTotal] = useState<number>(FALLBACK_VENDORS.length);
+  const [vendors, setVendors] = useState<AdminVendorRow[]>([]);
+  const [total, setTotal] = useState<number>(0);
   const [summary, setSummary] = useState({
-    vendors: 4105,
-    customers: 49730,
-    activeToday: 9,
-    revenueToday: 8208,
+    vendors: 0,
+    customers: 0,
+    activeToday: 0,
+    revenueToday: 0,
   });
 
   const [countries, setCountries] = useState<GeoOption[]>([]);
